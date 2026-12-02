@@ -6,7 +6,7 @@
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-yellow.svg)](LICENSE)
 ![No Tracking](https://img.shields.io/badge/tracking-none-lightgrey)
 
-A simple Chrome extension that adds a **Download video** button to the Pinterest pin menu, right under Pinterest's own "Download image", and saves the video in the highest quality available.
+A simple Chrome extension to download Pinterest videos. It adds a **Download video** button to the Pinterest pin menu, right under Pinterest's own "Download image", and saves the video as an MP4 with sound in the highest quality available. Works on Chrome, Brave, Edge and other Chromium browsers.
 
 Free and open-source under AGPL-3.0.
 
