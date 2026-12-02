@@ -1,0 +1,17 @@
+{
+  "extName": {
+    "message": "Video Downloader for Pinterest"
+  },
+  "extShortName": {
+    "message": "Pin video saver"
+  },
+  "extDescription": {
+    "message": "Añade «Descargar video» al menú de los pines de Pinterest y guarda los videos en la mejor calidad disponible."
+  },
+  "actionTitle": {
+    "message": "Descargar video de Pinterest (abre un pin primero)"
+  },
+  "contextMenuTitle": {
+    "message": "Descargar video"
+  }
+}
