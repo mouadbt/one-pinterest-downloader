@@ -36,7 +36,7 @@ Keep this file current: update it when a rule or decision changes, with one date
 - X facts (2026-12-04): new X web (TanStack) puts posts inline as `media_entities2[].video_info.variants` with MP4s up to 1080p; logged-out pages work for testing.
 
 ## Log
-- 2026-12-04: v2.0: renamed to One Social Downloader, X support (player button before PiP), Pinterest button moved from "…" menu to the action bar, image pins download the full-size image.
+- 2026-12-04: v2.0: renamed to One Social Downloader (repo too), X support (player button before PiP), Pinterest button moved from "…" menu to the action bar, image pins download the full-size image. Topics: swapped agpl-3, hls, vanilla-javascript, pinterest-video for x, twitter, twitter-video-downloader, x-video-downloader.
 - 2026-12-02: repo made public; description, 20 topics and homepage (latest release) set for GitHub search.
 - 2026-12-02: renamed to One Pinterest Downloader (repo + extension), AGPL-3.0, README in the user's repo style, release v1.0.
 - 2026-12-02: comments and docs cleaned up; toast moved to a top-layer popover with `ariaNotify`; pushed to GitHub.
