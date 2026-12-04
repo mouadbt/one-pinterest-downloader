@@ -4,8 +4,10 @@
   if (window.__osdHooked) return;
   window.__osdHooked = true;
 
-  const MARKERS = ['video_list', 'videoList'];
-  const API_HOSTS = new Set([location.hostname]);
+  const onX = /(^|\.)(x|twitter)\.com$/.test(location.hostname);
+  const MARKERS = onX ? ['video_info'] : ['video_list', 'videoList'];
+  // X loads posts from api.x.com, Pinterest from its own origin.
+  const API_HOSTS = onX ? new Set([location.hostname, 'api.x.com', 'api.twitter.com']) : new Set([location.hostname]);
 
   function forward(text) {
     if (typeof text !== 'string' || !MARKERS.some((m) => text.includes(m))) return;

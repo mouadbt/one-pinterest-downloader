@@ -4,13 +4,14 @@
 import { muxFragmented, looksLikeMp4, Mp4Error } from './lib/mp4.js';
 import { parseMaster, parseMedia, rankVariants, pickAudio, isMasterPlaylist, HlsError } from './lib/hls.js';
 
-const ALLOWED_HOST = /(^|\.)pinimg\.com$/i;
+// Pinterest and X file servers only.
+const ALLOWED_HOST = /((^|\.)pinimg\.com|^video\.twimg\.com)$/i;
 const CONCURRENCY = 6;
 const RETRIES = 3;
 
 function checkUrl(raw) {
   const url = new URL(raw);
-  if (url.protocol !== 'https:' || !ALLOWED_HOST.test(url.hostname)) throw new Error('Blocked a non-Pinterest address');
+  if (url.protocol !== 'https:' || !ALLOWED_HOST.test(url.hostname)) throw new Error('Blocked an unknown address');
   return url.href;
 }
 
@@ -65,7 +66,7 @@ const isMp4 = (url) => /\.mp4(\?|$)/i.test(url);
 async function candidates(formats) {
   const list = [];
   for (const f of formats) {
-    if (isMp4(f.url)) list.push({ kind: 'mp4', url: f.url, width: f.width, height: f.height, bandwidth: 0 });
+    if (isMp4(f.url)) list.push({ kind: 'mp4', url: f.url, width: f.width, height: f.height, bandwidth: f.bitrate || 0 });
   }
   const masters = [...new Set(formats.filter((f) => isHls(f.url)).map((f) => f.url))];
   await Promise.all(masters.map(async (url) => {

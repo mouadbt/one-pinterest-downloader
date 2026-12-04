@@ -3,7 +3,7 @@
 const OFFSCREEN_URL = 'src/offscreen.html';
 const SCRIPTS = chrome.runtime.getManifest().content_scripts;
 const SITE_PATTERNS = [...new Set(SCRIPTS.flatMap((s) => s.matches))];
-const ALLOWED_DOWNLOAD = /^(https:\/\/([a-z0-9-]+\.)*pinimg\.com\/|blob:chrome-extension:\/\/)/i;
+const ALLOWED_DOWNLOAD = /^(https:\/\/([a-z0-9-]+\.)*(pinimg\.com|video\.twimg\.com)\/|blob:chrome-extension:\/\/)/i;
 const PINTEREST_IMAGE = /^https:\/\/([a-z0-9-]+\.)*pinimg\.com\/.+\.(jpe?g|png|gif|webp)(\?|$)/i;
 
 let creating = null;
@@ -142,6 +142,15 @@ async function handleDownload(msg, tabId) {
   }
 }
 
+// X's public embed API, used when the page itself didn't carry the post.
+async function fetchXPost(id) {
+  if (!/^\d{1,25}$/.test(String(id))) throw new Error('Bad post id');
+  const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, '');
+  const res = await fetch(`https://cdn.syndication.twimg.com/tweet-result?id=${id}&token=${token}`, { credentials: 'omit' });
+  if (!res.ok) throw new Error(`Server answered ${res.status}`);
+  return { ok: true, text: await res.text() };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.target === 'background' && msg.type === 'progress') {
     if (msg.tabId >= 0) chrome.tabs.sendMessage(msg.tabId, { type: 'progress', jobId: msg.jobId, percent: msg.percent, stage: msg.stage }).catch(() => {});
@@ -151,6 +160,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const fail = (err) => sendResponse({ ok: false, error: String(err?.message || err) });
   if (msg?.type === 'download') {
     handleDownload(msg, sender.tab.id).then(sendResponse, fail);
+    return true;
+  }
+  if (msg?.type === 'x-post') {
+    fetchXPost(msg.id).then(sendResponse, fail);
     return true;
   }
 });

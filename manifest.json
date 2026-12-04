@@ -65,7 +65,13 @@
     "https://*.pinterest.sk/*",
     "https://*.pinterest.co.in/*",
     "https://*.pinterest.info/*",
-    "https://*.pinimg.com/*"
+    "https://*.pinimg.com/*",
+    "https://x.com/*",
+    "https://twitter.com/*",
+    "https://mobile.x.com/*",
+    "https://mobile.twitter.com/*",
+    "https://video.twimg.com/*",
+    "https://cdn.syndication.twimg.com/*"
   ],
   "content_scripts": [
     {
@@ -104,7 +110,11 @@
         "https://*.pinterest.hu/*",
         "https://*.pinterest.sk/*",
         "https://*.pinterest.co.in/*",
-        "https://*.pinterest.info/*"
+        "https://*.pinterest.info/*",
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://mobile.x.com/*",
+        "https://mobile.twitter.com/*"
       ],
       "js": [
         "src/content/page-hook.js"
@@ -155,6 +165,21 @@
         "src/content/common.js",
         "src/content/extract.js",
         "src/content/pinterest.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "https://x.com/*",
+        "https://twitter.com/*",
+        "https://mobile.x.com/*",
+        "https://mobile.twitter.com/*"
+      ],
+      "js": [
+        "src/content/common.js",
+        "src/content/x-extract.js",
+        "src/content/x.js"
       ],
       "run_at": "document_start",
       "all_frames": false
