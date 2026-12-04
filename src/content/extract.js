@@ -1,8 +1,9 @@
-// Finds the video formats of each pin in any Pinterest JSON (REST, Relay, inline data).
+// Finds the video formats and full-size images of each pin in any Pinterest JSON (REST, Relay, inline data).
 (() => {
-  if (globalThis.__pvdExtract) return;
+  if (globalThis.__osdPinterest) return;
 
   const VIDEO_URL = /^https:\/\/[a-z0-9.-]*pinimg\.com\/.+\.(m3u8|mp4)(\?|$)/i;
+  const IMAGE_URL = /^https:\/\/[a-z0-9.-]*pinimg\.com\/.+\.(jpe?g|png|gif|webp)(\?|$)/i;
   const PIN_HINTS = ['images', 'videos', 'story_pin_data', 'storyPinData', 'pinner', 'board', 'grid_title', 'gridTitle'];
 
   function decodeRelayId(id) {
@@ -40,6 +41,17 @@
     return out;
   }
 
+  // Full-size image: REST uses images.orig, Relay uses imageSpec_orig.
+  function originalImage(o) {
+    const url = o?.images?.orig?.url ?? o?.imageSpec_orig?.url;
+    return typeof url === 'string' && IMAGE_URL.test(url) ? url : null;
+  }
+
+  function carouselImages(o) {
+    const slots = o?.carousel_data?.carousel_slots ?? o?.carouselData?.carouselSlots;
+    return Array.isArray(slots) ? slots.map(originalImage).filter(Boolean) : [];
+  }
+
   const blockKey = (formats) => formats.map((f) => f.url.split('?')[0]).sort().join('|');
 
   function titleOf(o) {
@@ -49,7 +61,7 @@
     return '';
   }
 
-  // Returns [{ id, title, blocks: [[format]], external }].
+  // Returns [{ id, title, blocks: [[format]], images: [url], external }].
   function collect(root) {
     const pins = new Map();
     const record = (pin) => {
@@ -57,11 +69,16 @@
       if (!id) return null;
       let rec = pins.get(id);
       if (!rec) {
-        rec = { id, title: '', blocks: [], keys: new Set(), external: false };
+        rec = { id, title: '', blocks: [], images: [], keys: new Set(), external: false };
         pins.set(id, rec);
       }
       if (!rec.title) rec.title = titleOf(pin);
       if (pin.embed && typeof pin.embed === 'object' && pin.embed.src) rec.external = true;
+      const carousel = carouselImages(pin);
+      const own = originalImage(pin);
+      for (const url of carousel.length ? carousel : own ? [own] : []) {
+        if (!rec.images.includes(url)) rec.images.push(url);
+      }
       return rec;
     };
 
@@ -95,7 +112,7 @@
       }
     }
     return [...pins.values()]
-      .filter((p) => p.blocks.length || p.external)
+      .filter((p) => p.blocks.length || p.images.length || p.external)
       .map(({ keys, ...rest }) => rest);
   }
 
@@ -106,5 +123,5 @@
     return m ? m[1] : null;
   }
 
-  globalThis.__pvdExtract = Object.freeze({ collect, pinIdFromHref, readFormats, VIDEO_URL });
+  globalThis.__osdPinterest = Object.freeze({ collect, pinIdFromHref, VIDEO_URL });
 })();

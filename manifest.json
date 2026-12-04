@@ -152,8 +152,9 @@
         "https://*.pinterest.info/*"
       ],
       "js": [
+        "src/content/common.js",
         "src/content/extract.js",
-        "src/content/content.js"
+        "src/content/pinterest.js"
       ],
       "run_at": "document_start",
       "all_frames": false

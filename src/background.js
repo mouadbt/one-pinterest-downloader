@@ -1,8 +1,10 @@
 // Service worker: runs download jobs and saves the files.
 
 const OFFSCREEN_URL = 'src/offscreen.html';
-const PINTEREST_PATTERNS = chrome.runtime.getManifest().content_scripts[1].matches;
+const SCRIPTS = chrome.runtime.getManifest().content_scripts;
+const SITE_PATTERNS = [...new Set(SCRIPTS.flatMap((s) => s.matches))];
 const ALLOWED_DOWNLOAD = /^(https:\/\/([a-z0-9-]+\.)*pinimg\.com\/|blob:chrome-extension:\/\/)/i;
+const PINTEREST_IMAGE = /^https:\/\/([a-z0-9-]+\.)*pinimg\.com\/.+\.(jpe?g|png|gif|webp)(\?|$)/i;
 
 let creating = null;
 let idleTimer = null;
@@ -20,7 +22,7 @@ async function ensureOffscreen() {
     .createDocument({
       url: OFFSCREEN_URL,
       reasons: ['BLOBS'],
-      justification: 'Join the video and audio streams of a Pinterest video into one MP4 file before saving it.',
+      justification: 'Join the video and audio streams of a video into one MP4 file before saving it.',
     })
     .finally(() => {
       creating = null;
@@ -49,10 +51,10 @@ function sanitize(text) {
     .replace(/[. ]+$/, '');
 }
 
-function fileName(pin, index, count, ext) {
-  const title = sanitize(pin.title || '');
-  const id = sanitize(String(pin.id)).replace(/\s/g, '') || 'video';
-  const base = title ? `${title} (${id})` : `pinterest-${id}`;
+function fileName(item, index, count, ext) {
+  const title = sanitize(item.title || '');
+  const id = sanitize(String(item.id)).replace(/\s/g, '') || 'media';
+  const base = title ? `${title} (${id})` : `${item.site}-${id}`;
   return `${base}${count > 1 ? `-${index + 1}` : ''}.${ext}`;
 }
 
@@ -83,16 +85,51 @@ async function saveFile(file, name) {
   return downloadId;
 }
 
+async function reachable(url) {
+  try {
+    const res = await fetch(url, { method: 'HEAD', credentials: 'omit', cache: 'no-store' });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// Full-size Pinterest image, or the biggest sized copy when the original is gone.
+async function saveImages(item) {
+  const urls = item.images.filter((u) => PINTEREST_IMAGE.test(u));
+  if (!urls.length) throw new Error('No image found');
+  for (const [i, url] of urls.entries()) {
+    const choices = [url];
+    if (url.includes('/originals/')) choices.push(url.replace('/originals/', '/736x/'));
+    let chosen = null;
+    for (const c of choices) {
+      if (await reachable(c)) {
+        chosen = c;
+        break;
+      }
+    }
+    if (!chosen) throw new Error('The image is not available');
+    const ext = (/\.(jpe?g|png|gif|webp)(\?|$)/i.exec(chosen)?.[1] || 'jpg').toLowerCase();
+    await saveFile({ kind: 'direct', url: chosen }, fileName(item, i, urls.length, ext));
+  }
+  return { ok: true, image: true };
+}
+
 async function handleDownload(msg, tabId) {
-  const pin = msg.pin;
-  if (!pin?.id || !Array.isArray(pin.blocks) || !pin.blocks.length) throw new Error('No video data');
+  const item = msg.item;
+  if (!item?.id) throw new Error('Nothing to download');
+  const blocks = Array.isArray(item.blocks) ? item.blocks.filter((b) => Array.isArray(b) && b.length) : [];
+  if (!blocks.length) {
+    if (Array.isArray(item.images) && item.images.length) return saveImages(item);
+    throw new Error('No video data');
+  }
   runningJobs++;
   try {
     await ensureOffscreen();
-    const res = await toOffscreen({ type: 'prepare', jobId: msg.jobId, tabId, blocks: pin.blocks });
+    const res = await toOffscreen({ type: 'prepare', jobId: msg.jobId, tabId, blocks });
     if (!res?.ok) throw new Error(res?.error || 'Preparing the video failed');
     for (const [i, file] of res.files.entries()) {
-      await saveFile(file, fileName(pin, i, res.files.length, file.ext));
+      await saveFile(file, fileName(item, i, res.files.length, file.ext));
     }
     return {
       ok: true,
@@ -110,8 +147,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg.tabId >= 0) chrome.tabs.sendMessage(msg.tabId, { type: 'progress', jobId: msg.jobId, percent: msg.percent, stage: msg.stage }).catch(() => {});
     return;
   }
-  if (msg?.type === 'download' && sender.tab) {
-    handleDownload(msg, sender.tab.id).then(sendResponse, (err) => sendResponse({ ok: false, error: String(err?.message || err) }));
+  if (!sender.tab) return;
+  const fail = (err) => sendResponse({ ok: false, error: String(err?.message || err) });
+  if (msg?.type === 'download') {
+    handleDownload(msg, sender.tab.id).then(sendResponse, fail);
     return true;
   }
 });
@@ -122,7 +161,7 @@ async function trigger(tab, source) {
     await chrome.tabs.sendMessage(tab.id, { type: 'trigger', source });
   } catch {
     // Tab was open before install or update: inject and retry once.
-    await injectInto(tab.id);
+    await injectInto(tab);
     await chrome.tabs.sendMessage(tab.id, { type: 'trigger', source }).catch(() => {});
   }
 }
@@ -130,24 +169,38 @@ async function trigger(tab, source) {
 chrome.action.onClicked.addListener((tab) => trigger(tab, 'action'));
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId === 'pvd-download') trigger(tab, 'context');
+  if (info.menuItemId === 'osd-download') trigger(tab, 'context');
 });
 
-async function injectInto(tabId) {
-  const [hook, content] = chrome.runtime.getManifest().content_scripts;
-  await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', files: hook.js }).catch(() => {});
-  await chrome.scripting.executeScript({ target: { tabId }, files: content.js }).catch(() => {});
+// Same match rules as the manifest: "https://*.site.com/*" also covers site.com.
+function matches(url, pattern) {
+  const m = /^https:\/\/(\*\.)?([^/]+)\/\*$/.exec(pattern);
+  if (!m) return false;
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'https:' && (hostname === m[2] || (m[1] && hostname.endsWith(`.${m[2]}`)));
+  } catch {
+    return false;
+  }
+}
+
+async function injectInto(tab) {
+  for (const script of SCRIPTS) {
+    if (!script.matches.some((p) => matches(tab.url, p))) continue;
+    const target = { tabId: tab.id };
+    await chrome.scripting.executeScript({ target, files: script.js, world: script.world === 'MAIN' ? 'MAIN' : 'ISOLATED' }).catch(() => {});
+  }
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
-      id: 'pvd-download',
+      id: 'osd-download',
       title: chrome.i18n.getMessage('contextMenuTitle'),
       contexts: ['page', 'video', 'image', 'link'],
-      documentUrlPatterns: PINTEREST_PATTERNS,
+      documentUrlPatterns: SITE_PATTERNS,
     });
   });
-  const tabs = await chrome.tabs.query({ url: PINTEREST_PATTERNS });
-  for (const tab of tabs) injectInto(tab.id);
+  const tabs = await chrome.tabs.query({ url: SITE_PATTERNS });
+  for (const tab of tabs) injectInto(tab);
 });

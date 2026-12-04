@@ -1,19 +1,21 @@
-// Page world: copies Pinterest's JSON responses that hold video formats to the
+// Page world: copies the site's JSON responses that hold video data to the
 // content script. Responses are read, never changed.
 (() => {
-  if (window.__pvdHooked) return;
-  window.__pvdHooked = true;
+  if (window.__osdHooked) return;
+  window.__osdHooked = true;
 
   const MARKERS = ['video_list', 'videoList'];
+  const API_HOSTS = new Set([location.hostname]);
 
   function forward(text) {
     if (typeof text !== 'string' || !MARKERS.some((m) => text.includes(m))) return;
-    window.postMessage({ __pvd: 'json', text }, location.origin);
+    window.postMessage({ __osd: 'json', text }, location.origin);
   }
 
-  const sameOrigin = (url) => {
+  const watched = (url) => {
     try {
-      return new URL(url, location.href).origin === location.origin;
+      const u = new URL(url, location.href);
+      return u.protocol === 'https:' && API_HOSTS.has(u.hostname);
     } catch {
       return false;
     }
@@ -23,7 +25,7 @@
   window.fetch = function fetch(input, init) {
     const promise = nativeFetch.call(this, input, init);
     const url = typeof input === 'string' ? input : input?.url ?? String(input);
-    if (sameOrigin(url)) {
+    if (watched(url)) {
       promise.then((res) => {
         const type = res.headers.get('content-type') || '';
         if (res.ok && type.includes('json')) res.clone().text().then(forward, () => {});
@@ -34,7 +36,7 @@
 
   const nativeOpen = XMLHttpRequest.prototype.open;
   XMLHttpRequest.prototype.open = function open(method, url, ...rest) {
-    if (sameOrigin(url)) {
+    if (watched(url)) {
       this.addEventListener('load', () => {
         try {
           if (this.responseType === '' || this.responseType === 'text') forward(this.responseText);
