@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "One Pinterest Downloader"
+    "message": "One Social Downloader"
   },
   "extShortName": {
-    "message": "One Pinterest"
+    "message": "One Social"
   },
   "extDescription": {
-    "message": "Aggiunge «Scarica video» al menu dei pin su Pinterest e salva i video nella migliore qualità disponibile."
+    "message": "Aggiunge un pulsante di download ai pin di Pinterest e ai video di X, nella qualità migliore."
   },
   "actionTitle": {
-    "message": "Scarica video di Pinterest (apri prima un pin)"
+    "message": "Scarica da questa pagina (apri prima un pin o un post)"
   },
   "contextMenuTitle": {
-    "message": "Scarica video"
+    "message": "Scarica con One Social"
   }
 }

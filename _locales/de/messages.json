@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "One Pinterest Downloader"
+    "message": "One Social Downloader"
   },
   "extShortName": {
-    "message": "One Pinterest"
+    "message": "One Social"
   },
   "extDescription": {
-    "message": "Fügt dem Pin-Menü auf Pinterest „Video herunterladen“ hinzu und speichert Videos in der höchsten verfügbaren Qualität."
+    "message": "Fügt Pinterest-Pins und X-Videos eine Download-Schaltfläche hinzu, in bester Qualität."
   },
   "actionTitle": {
-    "message": "Pinterest-Video herunterladen (zuerst einen Pin öffnen)"
+    "message": "Von dieser Seite herunterladen (zuerst einen Pin oder Post öffnen)"
   },
   "contextMenuTitle": {
-    "message": "Video herunterladen"
+    "message": "Mit One Social herunterladen"
   }
 }
